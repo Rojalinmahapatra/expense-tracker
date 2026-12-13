@@ -56,6 +56,45 @@ describe('GET /api/expenses', () => {
     expect(filter.date.$lt.toISOString()).toBe('2027-01-01T00:00:00.000Z');
   });
 
+  it('sorts by amount descending', async () => {
+    mockFind([]);
+    await request(app).get('/api/expenses?sort=amount_desc');
+    const sort = Expense.find.mock.results[0].value.sort;
+    expect(sort).toHaveBeenCalledWith({ amount: -1 });
+  });
+
+  it('sorts by amount ascending', async () => {
+    mockFind([]);
+    await request(app).get('/api/expenses?sort=amount_asc');
+    const sort = Expense.find.mock.results[0].value.sort;
+    expect(sort).toHaveBeenCalledWith({ amount: 1 });
+  });
+
+  it('defaults to newest first', async () => {
+    mockFind([]);
+    await request(app).get('/api/expenses');
+    const sort = Expense.find.mock.results[0].value.sort;
+    expect(sort).toHaveBeenCalledWith({ date: -1, createdAt: -1 });
+  });
+
+  it('keeps filters working while sorting', async () => {
+    mockFind([]);
+    await request(app).get('/api/expenses?category=Food&month=2026-12&sort=amount_asc');
+    expect(Expense.find).toHaveBeenCalledWith(expect.objectContaining({
+      category: 'Food',
+      date: expect.any(Object),
+    }));
+    const sort = Expense.find.mock.results[0].value.sort;
+    expect(sort).toHaveBeenCalledWith({ amount: 1 });
+  });
+
+  it('rejects an unsupported sort value with 400', async () => {
+    mockFind([]);
+    const res = await request(app).get('/api/expenses?sort=title_asc');
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('sort must be amount_desc or amount_asc');
+  });
+
   it('rejects a bad month format with 400', async () => {
     const res = await request(app).get('/api/expenses?month=December');
     expect(res.status).toBe(400);

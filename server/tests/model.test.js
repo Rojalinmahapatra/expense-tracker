@@ -24,6 +24,11 @@ describe('Expense model validation', () => {
     expect(errors.title.message).toBe('Title is required');
   });
 
+  it('rejects a title made only of spaces', async () => {
+    const errors = await errorsOf(build({ title: '   ' }));
+    expect(errors.title.message).toBe('Title is required');
+  });
+
   it('rejects a title that is too short', async () => {
     const errors = await errorsOf(build({ title: 'a' }));
     expect(errors.title.message).toMatch(/at least 2/);
@@ -44,6 +49,10 @@ describe('Expense model validation', () => {
     expect(zero.amount.message).toBe('Amount must be greater than 0');
     const negative = await errorsOf(build({ amount: -10 }));
     expect(negative.amount).toBeDefined();
+  });
+
+  it('accepts an amount of 0.01', async () => {
+    expect(await errorsOf(build({ amount: 0.01 }))).toBeUndefined();
   });
 
   it('rejects a non-numeric amount', async () => {

@@ -71,7 +71,7 @@ Base URL: `http://localhost:5000/api`
 | Method | Endpoint                | Description                                    |
 | ------ | ----------------------- | ---------------------------------------------- |
 | GET    | `/health`               | Health check                                   |
-| GET    | `/expenses`             | List expenses. Optional `?category=Food&month=2026-12` |
+| GET    | `/expenses`             | List expenses. Optional `?category=Food&month=2026-12&sort=amount_desc` (or `amount_asc`; default newest first) |
 | POST   | `/expenses`             | Create an expense                              |
 | PUT    | `/expenses/:id`         | Update an expense                              |
 | DELETE | `/expenses/:id`         | Delete an expense                              |
@@ -99,7 +99,7 @@ Status codes used: `200`, `201`, `400` (validation, bad id, bad JSON, bad month)
 
 ```bash
 # 1. Clone
-git clone <your-repo-url>
+git clone https://github.com/Rojalinmahapatra/expense-tracker.git
 cd expense-tracker
 
 # 2. Backend
@@ -137,6 +137,7 @@ npm test
 
 - `tests/model.test.js` checks the real Mongoose validation rules (required fields, amount limits, enum, dates).
 - `tests/expenses.test.js` tests every endpoint with Supertest: status codes, response shape, filters, invalid ids, malformed JSON, 404s and database failure. The Mongoose model is mocked in these tests, so they run without a database.
+- Currently 38 tests (14 model, 24 API) all pass.
 
 **Manual test checklist** (run against the real app + MongoDB):
 
@@ -150,30 +151,37 @@ npm test
 
 ## Screenshots / demo
 
-> TODO: add screenshots here (for example `docs/home.png`) and a link to a short demo video.
+| Dashboard (dark mode) | Validation error | Category filter |
+|---|---|---|
+| ![Home](docs/home.png) | ![Validation](docs/validation.png) | ![Filter](docs/filter.png) |
 
 ## AI development experience (Code0)
 
-> TODO: fill this section in with your own real experience. Describe only what you actually did.
-> Use 3 to 5 entries in this format:
+I used the Code0 VS Code extension for these tasks. For each one I read the result and tested it myself before keeping it.
 
-### 1. <Task, e.g. "Generated the Express route and controller structure">
-- **What I asked Code0:** ...
-- **How it helped:** ...
-- **What I verified myself:** (for example: ran the endpoint in Postman, read every line, checked the status codes)
-- **Outcome:** ...
+### 1. Understanding the expense controller
+- **What I asked Code0:** To explain `expenseController.js` step by step.
+- **How it helped:** It explained the flow of each function: `pickFields`, `runValidators: true` on updates, `next(err)` and the central error handler.
+- **What I verified myself:** I read the controller and checked each point against the code. I tested bad input in the app and confirmed validation errors come back as 400.
+- **Outcome:** I can explain why updates need `runValidators: true` (Mongoose skips validators on updates by default).
 
-### 2. <Task>
-- **What I asked Code0:** ...
-- **How it helped:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### 2. Adding model validation tests
+- **What I asked Code0:** To add edge-case tests for the Expense model.
+- **How it helped:** It added two tests: a title made only of spaces is rejected, and an amount of 0.01 is accepted.
+- **What I verified myself:** I read both tests, ran `npm test` and checked the diff with `git diff`.
+- **Outcome:** Model tests went from 12 to 14 and all passed.
 
-### 3. <Task>
-- **What I asked Code0:** ...
-- **How it helped:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### 3. Adding a sort option to the API
+- **What I asked Code0:** To add `?sort=amount_desc` and `?sort=amount_asc` to `GET /api/expenses`, with tests.
+- **How it helped:** It changed `getExpenses`, kept newest-first as the default, returned 400 for an invalid sort value and added 5 tests.
+- **What I verified myself:** I reviewed the diff, ran all tests (38 passed) and opened `/api/expenses?sort=amount_desc` in the browser against the real database. The amounts came back in descending order.
+- **Outcome:** The sort works in the API. The frontend does not have a sort button yet.
+
+### 4. Reviewing `App.jsx` for bugs
+- **What I asked Code0:** To review `client/src/App.jsx` for bugs and missing error handling, without changing code.
+- **How it helped:** It listed 8 possible issues.
+- **What I verified myself:** I checked each one in the code. I **accepted** the race condition on fast filter changes (no request cancellation), stale data staying visible after a failed load, and the missing sort UI. I **rejected** the claim that returning `true` after a failed refresh is a bug, because the expense is already saved and the refresh error is shown with a Retry button.
+- **Outcome:** I did not change the code. I added the race condition to Known limitations.
 
 ## Known limitations
 
@@ -184,6 +192,8 @@ npm test
 - Dates are stored and displayed in UTC.
 - API tests mock the database layer; there are no automated end-to-end tests against a real MongoDB or in the browser.
 - Single currency (INR).
+- Changing filters quickly can briefly show stale results, because requests are not cancelled.
+- The sort option exists in the API only; the UI has no sort control yet.
 
 ## Possible improvements
 

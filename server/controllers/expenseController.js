@@ -9,10 +9,10 @@ const pickFields = (body) => {
   }, {});
 };
 
-// GET /api/expenses?category=Food&month=2026-12
+// GET /api/expenses?category=Food&month=2026-12&sort=amount_desc
 const getExpenses = async (req, res, next) => {
   try {
-    const { category, month } = req.query;
+    const { category, month, sort } = req.query;
     const filter = {};
 
     if (category) filter.category = category;
@@ -29,7 +29,17 @@ const getExpenses = async (req, res, next) => {
       };
     }
 
-    const expenses = await Expense.find(filter).sort({ date: -1, createdAt: -1 });
+    let sortOption = { date: -1, createdAt: -1 };
+    if (sort === 'amount_desc') {
+      sortOption = { amount: -1 };
+    } else if (sort === 'amount_asc') {
+      sortOption = { amount: 1 };
+    } else if (sort !== undefined) {
+      res.status(400);
+      throw new Error('sort must be amount_desc or amount_asc');
+    }
+
+    const expenses = await Expense.find(filter).sort(sortOption);
     res.json({ success: true, count: expenses.length, data: expenses });
   } catch (err) {
     next(err);
